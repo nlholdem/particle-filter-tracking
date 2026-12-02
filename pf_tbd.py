@@ -28,8 +28,10 @@ Run:  python pf_tbd.py            (writes pf_tbd_results.png)
 
 import argparse
 import time
-
+import os
+from glob import glob
 import numpy as np
+from mcos_decoder import load_groundtruth
 
 # ----------------------------------------------------------------------------
 # Scenario and filter parameters
@@ -51,6 +53,7 @@ I_BIRTH = (1.0, 5.0)   # birth prior on intensity (uniform)
 PATCH_RADIUS = 2       # likelihood evaluated over a (2R+1)^2 patch
 DETECT_THRESHOLD = 0.5  # declare "target present" when P(E=1) > this
 
+datapath = "/home/paul/Dev/Data/Drone-detection-dataset/Data/Video_IR"
 
 # ----------------------------------------------------------------------------
 # Synthetic data: a dim point target moving in white Gaussian noise
@@ -182,9 +185,41 @@ class SalmondBirchPF:
 # ----------------------------------------------------------------------------
 # Run, score and plot
 # ----------------------------------------------------------------------------
-def run(snr_db, seed, plot_path):
+def dump_output_frames(frames):
+    n_frames = frames.shape[0]
+    max, min = frames.max(), frames.min()
+    if n_frames > 0:
+        for n in range(1, n_frames + 1):
+            frame = frames[n,:,:]
+            filename = 'frame_{0:04}.png'.format(n)
+#             frame = 255 * frames[n - 1]
+            print(filename)
+
+    pass
+
+def parse_labels():
+    for f in glob(fr'{datapath}/*.mat'):
+        convert_mcos_labels(f)
+
+def convert_mcos_labels(filename:str):
+    print(f"Converting {filename}")
+    bboxes = load_groundtruth(filename)
+    # → list[(x, y, w, h) | None] of length n_frames
+    # Each entry is the per-frame bbox in pixels, or None when target absent.
+
+    with open(os.path.splitext(filename)[0] + '.txt') as outfile:
+        for frame_idx, bbox in enumerate(bboxes, start=1):
+            if bbox is not None:
+                x, y, w, h = bbox
+                outfile.write(f'{frame_idx} {x} {y} {w} {h}\n')
+                print(f"Frame {frame_idx}: bbox=({x:.1f}, {y:.1f}, {w:.1f}, {h:.1f})")
+
+def run(snr_db, seed, plot_path, dump_frames:bool=False):
     rng = np.random.default_rng(seed)
     frames, truth, present = make_sequence(snr_db, rng)
+    if dump_frames:
+        dump_output_frames(frames)
+
     pf = SalmondBirchPF(N_PARTICLES, rng)
 
     p_hist = np.zeros(N_FRAMES)
@@ -289,15 +324,26 @@ def plot(frames, truth, present, p_hist, est, err, declared, snr_db, path):
     print(f"Plot written to {path}")
 
 
-if __name__ == "__main__":
+def parse_args():
+    ap = argparse.ArgumentParser()
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mode",  type=str, choices=['run', 'parse_labels'], default='run',
+                        help='what to do, what to do...')
     ap.add_argument("--snr", type=float, default=6.0, help="peak SNR in dB")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plot", default="pf_tbd_results.png",
                     help="output figure path ('' to skip)")
+    ap.add_argument("--dumpframes", type=bool, default=False, help="whether to dump the output frames")
     args = ap.parse_args()
-    run(args.snr, args.seed, args.plot)
+    return args
+
+if __name__ == "__main__":
+    args = parse_args()
+    if args.mode == "run":
+        run(args.snr, args.seed, args.plot, args.dumpframes)
+    elif args.mode == 'parse_labels':
+        parse_labels()
 
 # ----------------------------------------------------------------------------
 # Notes for real drone imagery
