@@ -1,0 +1,3 @@
+Add more realistic noise model with terms for:
+temporal Gaussian white noise
+slow-changing (semi-static) noise for (i,j), (i) and (j) i.e. pixel, row and column.

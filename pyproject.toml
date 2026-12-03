@@ -3,10 +3,17 @@ name = "particle-filter-tracking"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
     "mcos-decoder>=0.1.0",
     "numpy>=2.4.6",
     "opencv-python>=5.1.0.95",
 ]
+
+[project.scripts]--dump-images
+particle-filter-tracking = "particle_filter_tracking:main"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
