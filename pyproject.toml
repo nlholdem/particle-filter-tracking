@@ -11,8 +11,8 @@ dependencies = [
     "opencv-python>=5.1.0.95",
 ]
 
-[project.scripts]--dump-images
-particle-filter-tracking = "particle_filter_tracking:main"
+[project.scripts]
+particle-filter-tracking = "tracking:main"
 
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
